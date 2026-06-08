@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Greek On-Screen Keyboard</title>
+
+  <style>
+    :root {
+      --bg-color: #f3f4f6;
+      --board-bg: #e5e7eb;
+      --key-bg: #ffffff;
+      --key-active: #d1d5db;
+      --text-dark: #1f2937;
+      --accent: #2563eb;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-color);
+      display: flex;
+      justify-content: center;
+      padding: 40px 20px;
+      margin: 0;
+    }
+
+    .keyboard-container {
+      width: 100%;
+      max-width: 800px;
+    }
+
+    .output-box {
+      width: 100%;
+      height: 40px;
+      padding: 15px;
+      font-size: 20px;
+      border: 2px solid #cbd5e1;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      box-sizing: border-box;
+      resize: none;
+      overflow-y:hidden
+    }
+
+    .output-box:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .keyboard {
+      background-color: var(--board-bg);
+      padding: 12px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      user-select: none;
+    }
+
+    .row {
+      display: flex;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .key {
+      background: var(--key-bg);
+      color: var(--text-dark);
+      border: none;
+      border-radius: 6px;
+      padding: 14px 0;
+      font-size: 18px;
+      font-weight: 500;
+      cursor: pointer;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      transition: background 0.1s ease;
+    }
+
+    .key:active {
+      background: var(--key-active);
+    }
+
+    /* Functional Key Sizes */
+    .key.wide-bksp { flex: 2; background: #cbd5e1; font-size: 15px; }
+    .key.wide-tab { flex: 1.5; background: #cbd5e1; font-size: 15px; }
+    .key.wide-enter { flex: 2; background: #cbd5e1; font-size: 15px; }
+    .key.wide-shift { flex: 2.5; background: #cbd5e1; font-size: 15px; }
+    .key.wide-space { flex: 8; }
+
+    .key.active-toggle {
+      background: #3b82f6;
+      color: white;
+    }
+  </style>
+</head>
+<body>
+
+<div class="keyboard-container">
+    <input type="text" id="output" class="output-box" placeholder="Type word..." maxlength="10">
+  <div id="keyboard" class="keyboard"></div>
+</div>
+
+<script>
+  const output = document.getElementById('output');
+  const keyboardContainer = document.getElementById('keyboard');
+
+  // Define Modern Greek layout layers mapping standard hardware positions
+  const layouts = {
+    default: [
+      ["`", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "Bksp"],
+      ["Tab", "β", "ς", "ε", "ρ", "τ", "υ", "θ", "ι", "ο", "π", "[", "]"],
+      ["Caps", "α", "σ", "δ", "φ", "γ", "η", "ξ", "κ", "λ", "΄", "'", "Enter"],
+      ["Shift", "ζ", "χ", "ψ", "ω", "ν", "μ", ",", ".", "/", "Shift"],
+      ["Space"]
+    ],
+    shift: [
+      ["~", "!", "@", "#", "$", "%", "^", "&", "*", "(", ")", "_", "+", "Bksp"],
+      ["Tab", "Β", "Ϊ", "Ε", "Ρ", "Τ", "Υ", "Θ", "Ι", "Ο", "Π", "{", "}"],
+      ["Caps", "Α", "Σ", "Δ", "Φ", "Γ", "Η", "Ξ", "Κ", "Λ", "¨", "\"", "Enter"],
+      ["Shift", "Ζ", "Χ", "Ψ", "Ω", "Ν", "Μ", "<", ">", "?", "Shift"],
+      ["Space"]
+    ]
+  };
+
+  let isShifted = false;
+  let isCapsLock = false;
+
+  function renderKeyboard() {
+    keyboardContainer.innerHTML = '';
+    const activeLayout = (isShifted || isCapsLock) ? layouts.shift : layouts.default;
+
+    activeLayout.forEach(rowKeys => {
+      const rowDiv = document.createElement('div');
+      rowDiv.className = 'row';
+
+      rowKeys.forEach(keyText => {
+        const btn = document.createElement('button');
+        btn.className = 'key';
+        btn.textContent = keyText;
+
+        // Apply functional classes for structural sizing & styles
+        if (keyText === "Bksp") btn.classList.add("wide-bksp");
+        else if (keyText === "Tab") btn.classList.add("wide-tab");
+        else if (keyText === "Enter") btn.classList.add("wide-enter");
+        else if (keyText === "Shift") {
+          btn.classList.add("wide-shift");
+          if (isShifted) btn.classList.add("active-toggle");
+        }
+        else if (keyText === "Caps") {
+          btn.classList.add("wide-tab");
+          if (isCapsLock) btn.classList.add("active-toggle");
+        }
+        else if (keyText === "Space") btn.classList.add("wide-space");
+
+        // Action Events mapping
+        btn.addEventListener('click', () => handleKeyPress(keyText));
+        rowDiv.appendChild(btn);
+      });
+
+      keyboardContainer.appendChild(rowDiv);
+    });
+  }
+
+  function handleKeyPress(key) {
+    output.focus();
+    const start = output.selectionStart;
+    const end = output.selectionEnd;
+    let text = output.value;
+
+    if (key === "Bksp") {
+      if (start > 0 || start !== end) {
+        const deletionStart = start === end ? start - 1 : start;
+        output.value = text.substring(0, deletionStart) + text.substring(end);
+        output.setSelectionRange(deletionStart, deletionStart);
+      }
+    } else if (key === "Tab") {
+      output.value = text.substring(0, start) + "\t" + text.substring(end);
+      output.setSelectionRange(start + 1, start + 1);
+    } else if (key === "Enter") {
+      output.value = text.substring(0, start) + "\n" + text.substring(end);
+      output.setSelectionRange(start + 1, start + 1);
+    } else if (key === "Space") {
+      output.value = text.substring(0, start) + " " + text.substring(end);
+      output.setSelectionRange(start + 1, start + 1);
+    } else if (key === "Shift") {
+      isShifted = !isShifted;
+      renderKeyboard();
+      return;
+    } else if (key === "Caps") {
+      isCapsLock = !isCapsLock;
+      renderKeyboard();
+      return;
+    } else {
+      // Regular Character Insertion
+      output.value = text.substring(0, start) + key + text.substring(end);
+      output.setSelectionRange(start + 1, start + 1);
+
+      // Reset temporary layout shift condition automatically
+      if (isShifted) {
+        isShifted = false;
+        renderKeyboard();
+      }
+    }
+  }
+
+  // Draw board onto screen
+  renderKeyboard();
+</script>
+
+</body>
+</html>
